@@ -58,23 +58,32 @@ def save_grid(title, images_and_titles, filename):
 os.makedirs("demo_outputs", exist_ok=True)
 
 # ════════════════════════════════════════════════════════════════════════════
-# 1.  SYNTHETIC IMAGE  (gradient + circle so operations are visible)
+# 1.  LOAD REAL TEST IMAGE (Grace Hopper photograph from matplotlib sample data)
 # ════════════════════════════════════════════════════════════════════════════
-print("\n── 1. Creating synthetic test image ──────────────────────────────────")
-H, W = 128, 128
-img = np.zeros((H, W, 3), dtype=np.uint8)
+print("\n── 1. Loading real test photograph (Grace Hopper) ────────────────────")
+sample_dir = os.path.join(os.path.dirname(plt.__file__), "mpl-data", "sample_data")
+hopper_file = os.path.join(sample_dir, "grace_hopper.jpg")
 
-# Horizontal gradient (R channel)
-img[:, :, 0] = np.tile(np.linspace(0, 255, W, dtype=np.uint8), (H, 1))
-# Vertical gradient (G channel)
-img[:, :, 1] = np.tile(np.linspace(0, 255, H, dtype=np.uint8).reshape(-1, 1), (1, W))
-# White circle (B channel)
-cy, cx = H // 2, W // 2
-Y, X = np.ogrid[:H, :W]
-mask = (X - cx) ** 2 + (Y - cy) ** 2 <= (min(H, W) // 4) ** 2
-img[mask, 2] = 255
+if os.path.exists(hopper_file):
+    import cv2
+    raw = cv2.imread(hopper_file)
+    # Convert BGR to RGB
+    img = cv2.cvtColor(raw, cv2.COLOR_BGR2RGB)
+    # Resize to 256x256 for fast demo visualization
+    img = cv2.resize(img, (256, 256))
+    print(f"   Loaded real photo from: {hopper_file}")
+else:
+    # Fallback to high-contrast geometric image if sample file not found
+    H, W = 128, 128
+    img = np.zeros((H, W, 3), dtype=np.uint8)
+    img[:, :, 0] = np.tile(np.linspace(0, 255, W, dtype=np.uint8), (H, 1))
+    img[:, :, 1] = np.tile(np.linspace(0, 255, H, dtype=np.uint8).reshape(-1, 1), (1, W))
+    cy, cx = H // 2, W // 2
+    Y, X = np.ogrid[:H, :W]
+    mask = (X - cx) ** 2 + (Y - cy) ** 2 <= (min(H, W) // 4) ** 2
+    img[mask, 2] = 255
 
-print("   Synthetic image shape:", img.shape, "dtype:", img.dtype)
+print("   Test image shape:", img.shape, "dtype:", img.dtype)
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -212,19 +221,42 @@ try:
     from visionflow.preprocessing import Preprocessor
     from visionflow.postprocessing import Postprocessor
 
-    # Build a tiny synthetic dataset: 2 classes (cats / dogs), 40 images each
+    # Build a small dataset from real photographic sources:
+    # Class 1: portraits (variations of Grace Hopper portrait photo)
+    # Class 2: graphics (variations of logo / graphic artwork photo)
     DUMMY_PATH = "demo_data"
-    for cls in ["cats", "dogs"]:
-        os.makedirs(os.path.join(DUMMY_PATH, cls), exist_ok=True)
+    os.makedirs(os.path.join(DUMMY_PATH, "portraits"), exist_ok=True)
+    os.makedirs(os.path.join(DUMMY_PATH, "graphics"), exist_ok=True)
+
+    logo_file = os.path.join(sample_dir, "logo2.png")
+    if os.path.exists(logo_file):
+        import cv2
+        logo_img = cv2.cvtColor(cv2.imread(logo_file), cv2.COLOR_BGR2RGB)
+    else:
+        logo_img = np.zeros((256, 256, 3), dtype=np.uint8)
+        logo_img[:, :, 2] = 200
+
+    print("   Generating dataset samples from real photographic image sources...")
     for i in range(40):
-        tf.keras.utils.save_img(
-            f"{DUMMY_PATH}/cats/cat_{i:03d}.jpg",
-            (np.random.rand(64, 64, 3) * 255).astype(np.uint8),
-        )
-        tf.keras.utils.save_img(
-            f"{DUMMY_PATH}/dogs/dog_{i:03d}.jpg",
-            (np.random.rand(64, 64, 3) * 255).astype(np.uint8),
-        )
+        # Random crops & slight variations from real Grace Hopper photo
+        h_crop = img[
+            np.random.randint(0, 30):np.random.randint(220, 256),
+            np.random.randint(0, 30):np.random.randint(220, 256)
+        ]
+        h_sample = cv2.resize(h_crop, (64, 64))
+        if np.random.rand() > 0.5:
+            h_sample = augmentation.flip_horizontal(h_sample)
+        tf.keras.utils.save_img(f"{DUMMY_PATH}/portraits/portrait_{i:03d}.jpg", h_sample)
+
+        # Random crops & slight variations from real graphic/object photo
+        l_crop = logo_img[
+            np.random.randint(0, 20):np.random.randint(logo_img.shape[0]-20, logo_img.shape[0]),
+            np.random.randint(0, 20):np.random.randint(logo_img.shape[1]-20, logo_img.shape[1])
+        ]
+        l_sample = cv2.resize(l_crop, (64, 64))
+        if np.random.rand() > 0.5:
+            l_sample = augmentation.flip_horizontal(l_sample)
+        tf.keras.utils.save_img(f"{DUMMY_PATH}/graphics/graphic_{i:03d}.jpg", l_sample)
 
     preprocessor = Preprocessor(config={
         "resize": {"height": 64, "width": 64},
