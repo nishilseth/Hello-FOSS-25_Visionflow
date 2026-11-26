@@ -8,6 +8,12 @@ requires-python = ">=3.9"
 dependencies = [
     "numpy>=1.23",
     "opencv-python>=4.8",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "seaborn>=0.12",
+    "pandas>=2.0",
+    "tensorflow>=2.13",
+    "tensorboard>=2.13",
 ] 
 authors = [ 
 {name = "Mithra", email = "mithrabijumon@gmail.com"}, 

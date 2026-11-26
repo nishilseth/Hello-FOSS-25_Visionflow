@@ -209,3 +209,13 @@ __marimo__/
 
 #test stuff
 test_files/
+
+# VisionFlow runtime outputs
+demo_outputs/
+checkpoints/
+logs/
+results/
+temp_data_pipeline/
+demo_data/
+*.keras
+*.h5

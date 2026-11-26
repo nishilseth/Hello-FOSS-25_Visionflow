@@ -1,0 +1,54 @@
+name: VisionFlow CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  lint-and-test:
+    name: Lint & Unit Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install core dependencies (no TensorFlow for speed)
+        run: |
+          pip install --upgrade pip
+          pip install numpy opencv-python-headless scipy matplotlib seaborn pandas
+
+      - name: Lint with Ruff
+        run: |
+          pip install ruff
+          ruff check visionflow/ --select E,F,W --ignore E501
+
+      - name: Run preprocessing unit tests
+        run: python -m pytest tests/ -v --tb=short
+        continue-on-error: true   # tests dir may not exist in every branch
+
+  build-package:
+    name: Build & Check Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build wheel
+        run: |
+          pip install build twine
+          python -m build
+          twine check dist/*
